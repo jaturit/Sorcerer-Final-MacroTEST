@@ -5274,10 +5274,16 @@ local function LoadMainUI()
                             local now = os.clock()
                             local deltaTime = math.max(now - lastFrameTime, 1 / 240)
                             local markerX = marker.AbsolutePosition.X + marker.AbsoluteSize.X / 2
+                            local prevX = previousMarkerX
 
-                            if previousMarkerX then
-                                local instantVelocity = (markerX - previousMarkerX) / deltaTime
-                                smoothedVelocity = smoothedVelocity * 0.35 + instantVelocity * 0.65
+                            if prevX then
+                                local instantVelocity = (markerX - prevX) / deltaTime
+                                -- แถบเด้งกลับทิศ → ใช้ความเร็วใหม่ทันที (ไม่เฉลี่ยกับทิศเก่า)
+                                if (instantVelocity > 0) ~= (smoothedVelocity > 0) or math.abs(smoothedVelocity) < 1 then
+                                    smoothedVelocity = instantVelocity
+                                else
+                                    smoothedVelocity = smoothedVelocity * 0.3 + instantVelocity * 0.7
+                                end
                             end
 
                             previousMarkerX = markerX
@@ -5293,19 +5299,42 @@ local function LoadMainUI()
                                 or clickedZoneWidth == nil
                                 or math.abs(zoneWidth - clickedZoneWidth) >= 2
 
-                            if waitingForNewZone and zoneChanged then
+                            -- ปลดล็อกเมื่อโซนเปลี่ยน หรือรอนานเกิน 0.35 วิ (กันค้างถ้าโซนรอบใหม่อยู่ที่เดิม)
+                            if waitingForNewZone and (zoneChanged or now - lastClickTime >= 0.35) then
                                 waitingForNewZone = false
                             end
 
-                            local predictedMarkerX = markerX + smoothedVelocity * LEAD_TIME
-                            local margin = math.clamp(zoneWidth * 0.12, 1, 7)
+                            -- ตำแหน่งแถบ ณ ตอนเซิร์ฟเวอร์รับคลิก (ชดเชยความหน่วง)
+                            local v = smoothedVelocity
+                            local effX = markerX + v * LEAD_TIME
+                            local effPrevX = prevX and (prevX + v * LEAD_TIME) or nil
+                            local frameStep = math.abs(v) * deltaTime
+                            local effNextX = effX + v * deltaTime
+
+                            local center = zoneX + zoneWidth / 2
+                            local margin = math.clamp(zoneWidth * 0.15, 1, 8)
                             local safeLeft = zoneX + margin
                             local safeRight = zoneX + zoneWidth - margin
+                            local inSafe = effX >= safeLeft and effX <= safeRight
+                            local innerHalf = math.max(zoneWidth * 0.18, frameStep * 0.5, 2)
 
-                            local predictedHit = predictedMarkerX >= safeLeft and predictedMarkerX <= safeRight
-                            local markerMoving = math.abs(smoothedVelocity) >= 10
+                            local markerMoving = math.abs(v) >= 10
+                            local shouldClick = false
+                            if markerMoving then
+                                -- 1) อยู่ใกล้กลางโซน
+                                if math.abs(effX - center) <= innerHalf then shouldClick = true end
+                                -- 2) เพิ่งวิ่งข้ามกลางโซนระหว่างเฟรม (แถบเร็ว/เฟรมกระตุก)
+                                if not shouldClick and effPrevX and inSafe
+                                    and ((effPrevX - center) * (effX - center) <= 0) then
+                                    shouldClick = true
+                                end
+                                -- 3) เฟรมหน้าจะหลุดโซนแล้ว → กดเลยตอนยังอยู่ในโซน (โอกาสสุดท้าย)
+                                if not shouldClick and inSafe and (effNextX < safeLeft or effNextX > safeRight) then
+                                    shouldClick = true
+                                end
+                            end
 
-                            if predictedHit and markerMoving and not waitingForNewZone and now - lastClickTime >= 0.06 then
+                            if shouldClick and not waitingForNewZone and now - lastClickTime >= 0.06 then
                                 pcall(function()
                                     clickRemote:FireServer(workspace:GetServerTimeNow())
                                 end)
