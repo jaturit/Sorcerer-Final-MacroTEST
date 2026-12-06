@@ -5217,8 +5217,14 @@ local function LoadMainUI()
         local clickedZoneWidth = nil
         local waitingForNewZone = false
 
+        -- เก็บความโปร่งใสของแต่ละโซนเฟรมก่อน เพื่อตรวจว่าโซนไหน "กำลังจางหาย"
+        local zoneLastTransparency = setmetatable({}, { __mode = "k" })
+
         local function getActiveZone(bar)
+            -- กดโดนแล้วเกมสุ่มโซนใหม่ ส่วนโซนเก่าจะค่อยๆ จางหาย (เห็น 2 โซนพร้อมกัน)
+            -- → เลือกโซนที่ "ชัดที่สุด" และข้ามโซนที่กำลังจางลง
             local selected = nil
+            local bestTransparency = math.huge
             local bestScore = math.huge
             for _, object in ipairs(bar:GetChildren()) do
                 if object.Name == "Zone" and object:IsA("GuiObject") and object.Visible then
@@ -5228,9 +5234,15 @@ local function LoadMainUI()
                     else
                         transparency = object.BackgroundTransparency
                     end
-                    if transparency < 0.95 and object.AbsoluteSize.X > 0 and object.AbsoluteSize.Y > 0 then
+                    local prevT = zoneLastTransparency[object]
+                    zoneLastTransparency[object] = transparency
+                    local fading = prevT ~= nil and transparency > prevT + 0.001
+                    if transparency < 0.6 and not fading
+                        and object.AbsoluteSize.X > 0 and object.AbsoluteSize.Y > 0 then
                         local score = math.abs(object.AbsoluteSize.Y - bar.AbsoluteSize.Y)
-                        if score < bestScore then
+                        if transparency < bestTransparency - 0.05
+                            or (math.abs(transparency - bestTransparency) <= 0.05 and score < bestScore) then
+                            bestTransparency = transparency
                             bestScore = score
                             selected = object
                         end
