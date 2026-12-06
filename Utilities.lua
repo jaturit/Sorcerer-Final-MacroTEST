@@ -51,14 +51,19 @@ task.spawn(function()
             local skipRemote = nil
             pcall(function() skipRemote = RS:WaitForChild("Remotes"):WaitForChild("VoteSkip", 5) end)
             if skipRemote then
+                local lastSkip = 0
                 skipConn = RunService.Heartbeat:Connect(function()
-                    if _G.FastSkip then
-                        pcall(function()
-                            if Player:FindFirstChild("leaderstats") then
-                                skipRemote:FireServer()
-                            end
-                        end)
-                    end
+                    if not _G.FastSkip then return end
+                    local now = os.clock()
+                    if now - lastSkip < 0.35 then return end -- ไม่เกิน ~3 ครั้ง/วิ (เดิมยิงทุกเฟรม ~60 ครั้ง/วิ)
+                    lastSkip = now
+                    pcall(function()
+                        -- ยิงเฉพาะตอนอยู่ในด่าน (มี GameGui.Info) ไม่ยิงใน Lobby / ตอนกำลังโหลด
+                        local gg = Player.PlayerGui:FindFirstChild("GameGui")
+                        if gg and gg:FindFirstChild("Info") and Player:FindFirstChild("leaderstats") then
+                            skipRemote:FireServer()
+                        end
+                    end)
                 end)
             end
         elseif not _G.FastSkip and skipConn then

@@ -2466,20 +2466,17 @@ local function LoadMainUI()
                 remote = remotes.Traits:FindFirstChild("RollTrait")
             end
             if not remote then return end
-            local mt = getrawmetatable(remote)
-            if mt then
-                local oldNamecall = mt.__namecall
-                setreadonly(mt, false)
-                mt.__namecall = newcclosure(function(self, ...)
+            if hookmetamethod then
+                local oldNamecall
+                oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
                     if self == remote and getnamecallmethod() == "InvokeServer" then
-                        local args = {...}
-                        if args[1] and type(args[1]) == "string" and #args[1] > 30 then
-                            _CapturedTraitUUID = args[1]
+                        local a1 = ...
+                        if type(a1) == "string" and #a1 > 30 then
+                            _CapturedTraitUUID = a1
                         end
                     end
                     return oldNamecall(self, ...)
-                end)
-                setreadonly(mt, true)
+                end))
             else
                 local oldFunc
                 oldFunc = hookfunction(remote.InvokeServer, function(self, ...)

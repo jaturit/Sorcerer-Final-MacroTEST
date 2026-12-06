@@ -64,6 +64,14 @@ local function httpFetch(url)
     error("No HTTP method available - your executor may not support HTTP requests")
 end
 
+-- ⏳ รอเกมโหลดเสร็จก่อน (autoexec รันเร็วมากตอนเทเลพอร์ต → ถ้าทำงานหนักตอนแมพยังโหลด เกมมักแครช)
+if not game:IsLoaded() then game.Loaded:Wait() end
+pcall(function()
+    local lp = game:GetService("Players").LocalPlayer
+    if not lp.Character then lp.CharacterAdded:Wait() end
+end)
+task.wait(3)
+
 local startTime = tick()
 local loadedCount = 0
 
