@@ -132,8 +132,10 @@ local function GetEventTiming()
             end
         end
     end)
-    if anyPrompt and not anyEnabled then
-        return false, untilNext, "prompt"
+    if anyPrompt then
+        -- ทดสอบแล้ว: ตอนประตูปิด ProximityPrompt ทุกบาน Enabled=false
+        -- ประตูเปิด = มีอย่างน้อย 1 บาน Enabled=true
+        return anyEnabled, untilNext, "prompt"
     end
 
     local openWindow = math.max(1, tonumber(_G.PinataOpenMinutes) or 15) * 60
@@ -147,7 +149,7 @@ end
 
 function Pinata.GetTimingText()
     local open, untilNext, src = GetEventTiming()
-    local srcTxt = (src == "timer" and "ป้ายเกม") or (src == "prompt" and "ปุ่ม E ปิด") or "นาฬิกา"
+    local srcTxt = (src == "timer" and "ป้ายเกม") or (src == "prompt" and "ปุ่ม E") or "นาฬิกา"
     if open then
         return "🟢 ประตูเปิดอยู่! (" .. srcTxt .. ")"
     end
@@ -438,6 +440,7 @@ function Pinata.JoinNow()
         if ok then
             State.Pending = true
             State.JoinedAt = os.time()
+            State.LastQueueSeen = os.time()
             SaveState(State)
             SetStatus("✅ เข้าคิว Piñata แล้ว รอเริ่มด่าน...", Color3.fromRGB(0, 255, 120))
         else
@@ -535,6 +538,7 @@ task.spawn(function()
                             endHandled = true
                             SetStatus("🏁 จบด่าน Piñata → กลับ Lobby", Color3.fromRGB(0, 255, 120))
                             State.Pending = false
+                            State.LastQueueSeen = nil
                             SaveState(State)
                             task.wait(3)
                             ExitToLobby()
@@ -570,15 +574,27 @@ task.spawn(function()
                 if not State.Pending then
                     State.Pending = true
                     State.JoinedAt = now
+                end
+                -- จดเวลาที่ยังเห็นคิวล่าสุด (เซฟทุก 3 วิ) — ตอนนับถอยหลังจบ หน้าต่างคิวจะหายก่อนเทเลพอร์ต
+                if not State.LastQueueSeen or now - State.LastQueueSeen >= 3 then
+                    State.LastQueueSeen = now
                     SaveState(State)
                 end
                 return
             end
 
-            -- เคยเข้าคิวแต่หลุด/จบด่านกลับมาแล้ว
-            if State.Pending and State.JoinedAt and now - State.JoinedAt > 20 then
-                State.Pending = false
-                SaveState(State)
+            -- เคยเข้าคิวแต่ไม่ถูกเทเลพอร์ตเลย (คิวล่ม/โดนเตะออก) → ล้างสถานะเพื่อเข้าใหม่
+            -- รอ 90 วิหลังเห็นคิวครั้งสุดท้าย เพราะช่วงเทเลพอร์ตหน้าต่างคิวจะหายไปก่อน
+            if State.Pending then
+                local lastSeen = State.LastQueueSeen or State.JoinedAt or 0
+                if now - lastSeen > 90 then
+                    State.Pending = false
+                    State.LastQueueSeen = nil
+                    SaveState(State)
+                else
+                    SetStatus("🚀 กำลังเทเลพอร์ตเข้าด่าน Piñata...", Color3.fromRGB(0, 255, 120))
+                    return
+                end
             end
 
             if open and not joinedThisHour then
@@ -587,12 +603,26 @@ task.spawn(function()
                 if TryJoinPortal() then
                     State.Pending = true
                     State.JoinedAt = os.time()
+                    State.LastQueueSeen = os.time()
                     SaveState(State)
                     SetStatus("✅ เข้าคิว Piñata แล้ว รอเริ่มด่าน...", Color3.fromRGB(0, 255, 120))
                     print("🪅 [Piñata] เข้าคิวสำเร็จ")
                 else
-                    SetStatus("❌ เข้าประตูไม่ได้ จะลองใหม่ใน 5 วิ", Color3.fromRGB(255, 20, 92))
-                    task.wait(5)
+                    -- เข้าไม่ได้ (เช่น รอบนี้เคยเข้าไปตีมอนแล้ว เกมไม่ให้เข้าซ้ำ) → ลองสูงสุด 3 รอบแล้วข้ามชั่วโมงนี้
+                    local hk = HourKey(now)
+                    if State.FailHourKey ~= hk then State.FailHourKey = hk; State.FailCount = 0 end
+                    State.FailCount = (State.FailCount or 0) + 1
+                    SaveState(State)
+                    if State.FailCount >= 3 then
+                        State.JoinedHourKey = hk
+                        SaveState(State)
+                        RestoreOthers()
+                        SetStatus("⏭️ รอบนี้เข้าไม่ได้ (อาจเล่นไปแล้ว) → ข้ามไปรอบหน้า", Color3.fromRGB(255, 235, 59))
+                        print("⏭️ [Piñata] เข้าไม่ได้ 3 ครั้ง → ข้ามชั่วโมงนี้ ฟาร์มอย่างอื่นต่อ")
+                    else
+                        SetStatus("❌ เข้าประตูไม่ได้ (" .. State.FailCount .. "/3) ลองใหม่ใน 5 วิ", Color3.fromRGB(255, 20, 92))
+                        task.wait(5)
+                    end
                 end
                 return
             end
