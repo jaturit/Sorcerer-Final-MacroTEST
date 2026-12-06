@@ -40,6 +40,22 @@ local function GetStoryWaypoints(mapName)
     return waypoints
 end
 
+-- 📍 เลือก Waypoint ของแต่ละช่อง: ถ้าผู้ใช้ตั้ง WP ไว้ (และแมพนี้มีจุดนั้น) ใช้ค่านั้น ไม่งั้นใช้จุด default เดิม
+local function PickSlotWP(waypoints, slotName, ...)
+    local slot = _G.StoryTowers and _G.StoryTowers[slotName]
+    local n = slot and tonumber(slot.WP) or 0
+    if n > 0 then
+        if waypoints[n] then
+            return waypoints[n]
+        end
+        print("⚠️ [Story AI] " .. slotName .. ": แมพนี้ไม่มี WP" .. n .. " → ใช้จุด Auto แทน")
+    end
+    for _, idx in ipairs({ ... }) do
+        if waypoints[idx] then return waypoints[idx] end
+    end
+    return nil
+end
+
 -- นับ tower ใน workspace.Towers
 local function CountWorkspaceTowers()
     local count = 0
@@ -402,9 +418,9 @@ local function RunStoryNormalMode(towers, waypoints, knownTowers)
     local farmTowers = {}
     local dmg1Towers = {}
 
-    -- STEP 1: วางดาเมจ 1 (1 ตัว) ที่ WP3
+    -- STEP 1: วางดาเมจ 1 (1 ตัว) ที่ WP3 (หรือ WP ที่ผู้ใช้เลือก)
     if towers.Damage1.ID and towers.Damage1.Count > 0 then
-        local wp = waypoints[3] or waypoints[4]
+        local wp = PickSlotWP(waypoints, "Damage1", 3, 4)
         if wp then
             print("🗡️ [Normal] วางดาเมจ 1...")
             local result, ok = StorySpawnTower(towers.Damage1.ID, towers.Damage1.TowerName, wp.CFrame, knownTowers)
@@ -456,7 +472,7 @@ local function RunStoryNormalMode(towers, waypoints, knownTowers)
 
     -- STEP 5: วางดาเมจ 2 (ไม่อัพ)
     if towers.Damage2.ID and towers.Damage2.Count > 0 then
-        local wp = waypoints[4] or waypoints[3]
+        local wp = PickSlotWP(waypoints, "Damage2", 4, 3)
         if wp then
             for i = 1, towers.Damage2.Count do
                 if not _G.AutoStory or _G.StoryGameEnded then return end
@@ -470,7 +486,7 @@ local function RunStoryNormalMode(towers, waypoints, knownTowers)
 
     -- STEP 6: วางดาเมจ 1 ที่เหลือ + อัพ max
     if towers.Damage1.ID and towers.Damage1.Count > 1 then
-        local wp = waypoints[3] or waypoints[4]
+        local wp = PickSlotWP(waypoints, "Damage1", 3, 4)
         if wp then
             for i = 2, towers.Damage1.Count do
                 if not _G.AutoStory or _G.StoryGameEnded then return end
@@ -498,7 +514,7 @@ local function RunStoryHellMode(towers, waypoints, knownTowers)
 
     -- STEP 1: วางดาเมจ 1 (1 ตัว) ที่ WP8
     if towers.Damage1.ID then
-        local wp = waypoints[8] or waypoints[3]
+        local wp = PickSlotWP(waypoints, "Damage1", 8, 3)
         if wp then
             print("🗡️ [Hell] Step 1: วางดาเมจ 1 ที่ WP8...")
             local result, ok = StorySpawnTower(towers.Damage1.ID, towers.Damage1.TowerName, wp.CFrame, knownTowers)
@@ -548,7 +564,7 @@ local function RunStoryHellMode(towers, waypoints, knownTowers)
 
     -- STEP 4: วางดาเมจ 2 (1 ตัว) ที่ WP1
     if towers.Damage2.ID and towers.Damage2.Count > 0 then
-        local wp = waypoints[1] or waypoints[3]
+        local wp = PickSlotWP(waypoints, "Damage2", 1, 3)
         if wp then
             print("⚔️ [Hell] Step 4: วางดาเมจ 2 ที่ WP1...")
             local result, ok = StorySpawnTower(towers.Damage2.ID, towers.Damage2.TowerName, wp.CFrame, knownTowers)

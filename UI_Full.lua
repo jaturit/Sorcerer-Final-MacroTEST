@@ -4822,7 +4822,7 @@ local function LoadMainUI()
     h6.ZIndex = 3
 
     -- === Tower Registration Section ===
-    local TowerRegBox = createContainer(Page6, 320)
+    local TowerRegBox = createContainer(Page6, 390)
 
     local towerRegTitle = Instance.new("TextLabel", TowerRegBox)
     towerRegTitle.Text = "🗼 ลงทะเบียน Tower (กด Register → วาง Tower 1 ครั้ง)"
@@ -5004,6 +5004,66 @@ local function LoadMainUI()
             SaveStoryTowers()
         end)
 
+        -- 📍 Waypoint ที่จะวาง (เฉพาะช่องดาเมจ) | 0 = Auto (จุดเดิมของระบบ)
+        if slotName == "Damage1" or slotName == "Damage2" then
+            local wpLbl = Instance.new("TextLabel", slotFrame)
+            wpLbl.Text = "📍 WP:"
+            wpLbl.Size = UDim2.new(0, 42, 0, 22)
+            wpLbl.Position = UDim2.new(0, 212, 0, 30)
+            wpLbl.BackgroundTransparency = 1
+            wpLbl.TextColor3 = Colors.LightGray
+            wpLbl.Font = Enum.Font.GothamBold
+            wpLbl.TextSize = 10
+            wpLbl.TextXAlignment = Enum.TextXAlignment.Left
+            wpLbl.ZIndex = 6
+
+            local wpMinus = Instance.new("TextButton", slotFrame)
+            wpMinus.Text = "-"
+            wpMinus.Size = UDim2.new(0, 24, 0, 22)
+            wpMinus.Position = UDim2.new(0, 256, 0, 30)
+            wpMinus.BackgroundColor3 = Colors.DarkRed
+            wpMinus.TextColor3 = Colors.White
+            wpMinus.Font = Enum.Font.GothamBold
+            wpMinus.TextSize = 14
+            wpMinus.ZIndex = 10
+            Instance.new("UICorner", wpMinus).CornerRadius = UDim.new(0, 4)
+
+            local wpVal = Instance.new("TextLabel", slotFrame)
+            wpVal.Size = UDim2.new(0, 46, 0, 22)
+            wpVal.Position = UDim2.new(0, 283, 0, 30)
+            wpVal.BackgroundColor3 = Colors.DarkGray
+            wpVal.TextColor3 = Colors.Yellow
+            wpVal.Font = Enum.Font.GothamBold
+            wpVal.TextSize = 11
+            wpVal.ZIndex = 10
+            Instance.new("UICorner", wpVal).CornerRadius = UDim.new(0, 4)
+
+            local wpPlus = Instance.new("TextButton", slotFrame)
+            wpPlus.Text = "+"
+            wpPlus.Size = UDim2.new(0, 24, 0, 22)
+            wpPlus.Position = UDim2.new(0, 332, 0, 30)
+            wpPlus.BackgroundColor3 = Colors.NeonRed
+            wpPlus.TextColor3 = Colors.White
+            wpPlus.Font = Enum.Font.GothamBold
+            wpPlus.TextSize = 14
+            wpPlus.ZIndex = 10
+            Instance.new("UICorner", wpPlus).CornerRadius = UDim.new(0, 4)
+
+            local function refreshWP()
+                local n = tonumber(_G.StoryTowers[slotName].WP) or 0
+                wpVal.Text = (n <= 0) and "Auto" or tostring(n)
+            end
+            local function setWP(n)
+                n = math.clamp(n, 0, 30)
+                _G.StoryTowers[slotName].WP = n
+                refreshWP()
+                SaveStoryTowers()
+            end
+            wpMinus.MouseButton1Click:Connect(function() setWP((tonumber(_G.StoryTowers[slotName].WP) or 0) - 1) end)
+            wpPlus.MouseButton1Click:Connect(function() setWP((tonumber(_G.StoryTowers[slotName].WP) or 0) + 1) end)
+            refreshWP()
+        end
+
         -- Update ID label periodically (ไม่ overwrite countBox ถ้ากำลัง focus อยู่)
         task.spawn(function()
             while true do
@@ -5040,6 +5100,63 @@ local function LoadMainUI()
     createTowerSlot(TowerRegBox, "Damage2", "ดาเมจ 2", "⚔️")
     createTowerSlot(TowerRegBox, "Farm1", "ฟาร์ม 1", "🌾")
     createTowerSlot(TowerRegBox, "Farm2", "ฟาร์ม 2", "💰")
+
+    -- 📍 แสดงเลข Waypoint บนแมพ (ใช้ตอนอยู่ในด่าน เพื่อดูว่าจะตั้ง WP เป็นเลขอะไร)
+    do
+        local wpMarkersOn = false
+        local wpMarkers = {}
+        local function clearWPMarkers()
+            for _, m in ipairs(wpMarkers) do pcall(function() m:Destroy() end) end
+            wpMarkers = {}
+        end
+        local function showWPMarkers()
+            clearWPMarkers()
+            local count = 0
+            pcall(function()
+                local mapFolder = workspace:FindFirstChild("Map")
+                if not mapFolder then return end
+                for _, mapObj in ipairs(mapFolder:GetChildren()) do
+                    local wpFolder = mapObj:FindFirstChild("Waypoints")
+                    if wpFolder then
+                        for _, wp in ipairs(wpFolder:GetChildren()) do
+                            if tonumber(wp.Name) and wp:IsA("BasePart") then
+                                local bb = Instance.new("BillboardGui")
+                                bb.Name = "_SFM_WPMarker"
+                                bb.Size = UDim2.new(0, 46, 0, 30)
+                                bb.StudsOffset = Vector3.new(0, 4, 0)
+                                bb.AlwaysOnTop = true
+                                bb.Adornee = wp
+                                local t = Instance.new("TextLabel", bb)
+                                t.Size = UDim2.new(1, 0, 1, 0)
+                                t.BackgroundColor3 = Color3.fromRGB(255, 20, 92)
+                                t.BackgroundTransparency = 0.15
+                                t.TextColor3 = Color3.new(1, 1, 1)
+                                t.Font = Enum.Font.GothamBlack
+                                t.TextScaled = true
+                                t.Text = "WP" .. wp.Name
+                                Instance.new("UICorner", t).CornerRadius = UDim.new(0, 6)
+                                bb.Parent = Player.PlayerGui
+                                table.insert(wpMarkers, bb)
+                                count = count + 1
+                            end
+                        end
+                    end
+                end
+            end)
+            return count
+        end
+        local wpBtn
+        wpBtn = createButton(TowerRegBox, "📍 แสดงเลข Waypoint บนแมพ", "กดตอนอยู่ในด่าน → เห็นเลข WP บนทางเดิน (กดอีกครั้งเพื่อซ่อน)", function()
+            wpMarkersOn = not wpMarkersOn
+            if wpMarkersOn then
+                local n = showWPMarkers()
+                print("📍 [Story] แสดง Waypoint " .. n .. " จุด" .. (n == 0 and " (ต้องอยู่ในด่าน)" or ""))
+                if n == 0 then wpMarkersOn = false end
+            else
+                clearWPMarkers()
+            end
+        end)
+    end
 
     -- === Chapter / Stage / Difficulty Section ===
     local StoryBox = createContainer(Page6, 310)
