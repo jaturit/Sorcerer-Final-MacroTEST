@@ -383,8 +383,7 @@ end
 function Pinata.OnMainUILoaded()
     if IsInLobby() then return end
     if not IsPendingPinataGame() then return end
-    State.JoinedHourKey = HourKey(State.JoinedAt)
-    SaveState(State)
+    -- (ยังไม่นับว่าเล่นรอบนี้แล้ว — นับตอนจบด่าน/รับรางวัลเท่านั้น ถ้าหลุดกลางทางจะเข้าใหม่ได้)
     -- กันระบบอื่นที่โหลดจาก config ทำงานในด่าน Piñata
     for _, f in ipairs(SUSPEND_FLAGS) do _G[f] = false end
 
@@ -528,15 +527,13 @@ task.spawn(function()
             -- ── อยู่ในด่าน ──
             if not inLobby then
                 if IsPendingPinataGame() then
-                    if State.JoinedHourKey ~= HourKey(State.JoinedAt) then
-                        State.JoinedHourKey = HourKey(State.JoinedAt)
-                        SaveState(State)
-                    end
                     -- ด่าน Piñata: รอจบ → กลับ Lobby
                     if IsGameEndScreen() then
                         if not endHandled then
                             endHandled = true
-                            SetStatus("🏁 จบด่าน Piñata → กลับ Lobby", Color3.fromRGB(0, 255, 120))
+                            SetStatus("🏁 จบด่าน Piñata (รับรางวัลแล้ว) → กลับ Lobby ไปฟาร์มที่เดิม", Color3.fromRGB(0, 255, 120))
+                            -- รับรางวัลแล้ว = รอบนี้จบจริง (เกมไม่ให้เข้าซ้ำ) → รอรอบหน้า
+                            State.JoinedHourKey = HourKey(State.JoinedAt or os.time())
                             State.Pending = false
                             State.LastQueueSeen = nil
                             SaveState(State)
