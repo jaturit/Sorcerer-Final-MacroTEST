@@ -4822,7 +4822,7 @@ local function LoadMainUI()
     h6.ZIndex = 3
 
     -- === Tower Registration Section ===
-    local TowerRegBox = createContainer(Page6, 390)
+    local TowerRegBox = createContainer(Page6, 445)
 
     local towerRegTitle = Instance.new("TextLabel", TowerRegBox)
     towerRegTitle.Text = "🗼 ลงทะเบียน Tower (กด Register → วาง Tower 1 ครั้ง)"
@@ -5062,6 +5062,65 @@ local function LoadMainUI()
             wpMinus.MouseButton1Click:Connect(function() setWP((tonumber(_G.StoryTowers[slotName].WP) or 0) - 1) end)
             wpPlus.MouseButton1Click:Connect(function() setWP((tonumber(_G.StoryTowers[slotName].WP) or 0) + 1) end)
             refreshWP()
+
+            -- 🎚️ Row 3: อัพสูงสุดถึงเลเวล | 0 = Max (อัพจนเต็ม)
+            slotFrame.Size = UDim2.new(1, -20, 0, 82)
+            local lvLbl = Instance.new("TextLabel", slotFrame)
+            lvLbl.Text = "อัพสูงสุด:"
+            lvLbl.Size = UDim2.new(0, 80, 0, 22)
+            lvLbl.Position = UDim2.new(0, 8, 0, 56)
+            lvLbl.BackgroundTransparency = 1
+            lvLbl.TextColor3 = Colors.LightGray
+            lvLbl.Font = Enum.Font.Gotham
+            lvLbl.TextSize = 10
+            lvLbl.TextXAlignment = Enum.TextXAlignment.Left
+            lvLbl.ZIndex = 6
+
+            local lvVal = Instance.new("TextLabel", slotFrame)
+            lvVal.Size = UDim2.new(0, 50, 0, 22)
+            lvVal.Position = UDim2.new(0, 90, 0, 56)
+            lvVal.BackgroundColor3 = Colors.DarkGray
+            lvVal.TextColor3 = Colors.Yellow
+            lvVal.Font = Enum.Font.GothamBold
+            lvVal.TextSize = 11
+            lvVal.ZIndex = 10
+            Instance.new("UICorner", lvVal).CornerRadius = UDim.new(0, 4)
+
+            local lvMinus = Instance.new("TextButton", slotFrame)
+            lvMinus.Text = "-"
+            lvMinus.Size = UDim2.new(0, 24, 0, 22)
+            lvMinus.Position = UDim2.new(0, 145, 0, 56)
+            lvMinus.BackgroundColor3 = Colors.DarkRed
+            lvMinus.TextColor3 = Colors.White
+            lvMinus.Font = Enum.Font.GothamBold
+            lvMinus.TextSize = 14
+            lvMinus.ZIndex = 10
+            Instance.new("UICorner", lvMinus).CornerRadius = UDim.new(0, 4)
+
+            local lvPlus = Instance.new("TextButton", slotFrame)
+            lvPlus.Text = "+"
+            lvPlus.Size = UDim2.new(0, 24, 0, 22)
+            lvPlus.Position = UDim2.new(0, 172, 0, 56)
+            lvPlus.BackgroundColor3 = Colors.NeonRed
+            lvPlus.TextColor3 = Colors.White
+            lvPlus.Font = Enum.Font.GothamBold
+            lvPlus.TextSize = 14
+            lvPlus.ZIndex = 10
+            Instance.new("UICorner", lvPlus).CornerRadius = UDim.new(0, 4)
+
+            local function refreshLv()
+                local n = tonumber(_G.StoryTowers[slotName].MaxLvl) or 0
+                lvVal.Text = (n <= 0) and "Max" or ("Lv" .. n)
+            end
+            local function setLv(n)
+                n = math.clamp(n, 0, 20)
+                _G.StoryTowers[slotName].MaxLvl = n
+                refreshLv()
+                SaveStoryTowers()
+            end
+            lvMinus.MouseButton1Click:Connect(function() setLv((tonumber(_G.StoryTowers[slotName].MaxLvl) or 0) - 1) end)
+            lvPlus.MouseButton1Click:Connect(function() setLv((tonumber(_G.StoryTowers[slotName].MaxLvl) or 0) + 1) end)
+            refreshLv()
         end
 
         -- Update ID label periodically (ไม่ overwrite countBox ถ้ากำลัง focus อยู่)

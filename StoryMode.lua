@@ -124,6 +124,28 @@ local function GetTowerSpawnPrice(towerName)
     return price
 end
 
+-- 🎚️ เลเวลของ tower จากเลขท้ายชื่อ (ShadowSorcerer = Lv1, ShadowSorcerer2 = Lv2, ...)
+local function GetTowerLevel(towerObj)
+    local lv = 1
+    pcall(function() lv = tonumber(towerObj.Name:match("(%d+)$")) or 1 end)
+    return lv
+end
+
+-- เลเวลสูงสุดที่ผู้ใช้ตั้งไว้ (เฉพาะช่องดาเมจ) | nil = ไม่จำกัด
+local function GetTowerLevelCap(towerObj)
+    local base = nil
+    pcall(function() base = towerObj.Name:gsub("%d+$", "") end)
+    if not base or not _G.StoryTowers then return nil end
+    for _, slotName in ipairs({ "Damage1", "Damage2" }) do
+        local t = _G.StoryTowers[slotName]
+        local cap = t and tonumber(t.MaxLvl) or 0
+        if cap > 0 and t.TowerName and t.TowerName:gsub("%d+$", "") == base then
+            return cap
+        end
+    end
+    return nil
+end
+
 -- 💰 ดึงราคาอัพเกรดจาก tower object ที่อยู่ใน workspace.Towers
 -- return: upgradePrice, upgradeName, isMax
 local function GetTowerUpgradeInfo(towerObj)
@@ -164,6 +186,14 @@ local function GetTowerUpgradeInfo(towerObj)
         end
     end)
     
+    -- ถึงเลเวลที่ผู้ใช้ตั้งไว้แล้ว → ถือว่า max (หยุดอัพ ประหยัดเงินไปตัวอื่น)
+    if not isMax then
+        local cap = GetTowerLevelCap(towerObj)
+        if cap and GetTowerLevel(towerObj) >= cap then
+            isMax = true
+        end
+    end
+
     return upgradePrice, upgradeName, isMax
 end
 
@@ -548,17 +578,21 @@ local function RunStoryHellMode(towers, waypoints, knownTowers)
         end
     end
 
-    -- STEP 3: วางฟาร์ม 2 (1 ตัว) ที่ WP2
+    -- STEP 3: วางฟาร์ม 2 ครบตามจำนวน ที่ WP2
     if towers.Farm2.ID and towers.Farm2.Count > 0 then
         local wp = waypoints[2] or waypoints[6]
         if wp then
-            print("💰 [Hell] Step 3: วางฟาร์ม 2 ที่ WP2...")
-            local result, ok = StorySpawnTower(towers.Farm2.ID, towers.Farm2.TowerName, wp.CFrame, knownTowers)
-            if ok and result then
-                table.insert(knownTowers, result)
-                table.insert(farm2Towers, result)
+            for i = 1, towers.Farm2.Count do
+                if not _G.AutoStory or _G.StoryGameEnded then return end
+                local offset = CFrame.new(((i - 1) % 3) * 5, 0, math.floor((i - 1) / 3) * 5)
+                print("💰 [Hell] Step 3: วางฟาร์ม 2 ตัวที่ " .. i .. "...")
+                local result, ok = StorySpawnTower(towers.Farm2.ID, towers.Farm2.TowerName, wp.CFrame * offset, knownTowers)
+                if ok and result then
+                    table.insert(knownTowers, result)
+                    table.insert(farm2Towers, result)
+                end
+                task.wait(0.5)
             end
-            task.wait(0.5)
         end
     end
 
@@ -584,8 +618,8 @@ local function RunStoryHellMode(towers, waypoints, knownTowers)
     -- STEP 6: อัพฟาร์ม 2 = 3 ครั้ง
     if not _G.AutoStory or _G.StoryGameEnded then return end
     if #farm2Towers > 0 then
-        print("⬆️ [Hell] Step 6: อัพฟาร์ม 2 x3...")
-        farm2Towers[1] = StoryUpgradeNTimes(farm2Towers[1], knownTowers, 3)
+        print("⬆️ [Hell] Step 6: อัพฟาร์ม 2 ทุกตัว x3...")
+        StoryUpgradeFarmRoundRobin(farm2Towers, knownTowers, 3)
     end
 
     -- STEP 7: อัพดาเมจ 2 = 1 ครั้ง
@@ -610,8 +644,8 @@ local function RunStoryHellMode(towers, waypoints, knownTowers)
     -- STEP 10: อัพฟาร์ม 2 จนเต็ม
     if not _G.AutoStory or _G.StoryGameEnded then return end
     if #farm2Towers > 0 then
-        print("⬆️ [Hell] Step 10: อัพฟาร์ม 2 จนเต็ม...")
-        farm2Towers[1] = StoryUpgradeToMax(farm2Towers[1], knownTowers)
+        print("⬆️ [Hell] Step 10: อัพฟาร์ม 2 ทุกตัวจนเต็ม...")
+        StoryUpgradeFarmRoundRobin(farm2Towers, knownTowers, 10)
     end
 
     -- STEP 11: อัพดาเมจ 2 = 2-3-4

@@ -176,7 +176,7 @@ local function SaveStoryTowers()
     pcall(function()
         local data = {}
         for k, v in pairs(_G.StoryTowers) do
-            data[k] = { ID = v.ID, TowerName = v.TowerName, Count = v.Count, WP = v.WP or 0 }
+            data[k] = { ID = v.ID, TowerName = v.TowerName, Count = v.Count, WP = v.WP or 0, MaxLvl = v.MaxLvl or 0 }
         end
         writefile(STORY_TOWER_FILE, HttpService:JSONEncode(data))
     end)
@@ -192,6 +192,7 @@ local function LoadStoryTowers()
                     _G.StoryTowers[k].TowerName = v.TowerName
                     _G.StoryTowers[k].Count = v.Count or 0
                     _G.StoryTowers[k].WP = tonumber(v.WP) or 0 -- 0 = Auto (จุดเดิมของระบบ)
+                    _G.StoryTowers[k].MaxLvl = tonumber(v.MaxLvl) or 0 -- 0 = อัพจนเต็ม
                 end
             end
         end
