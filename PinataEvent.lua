@@ -119,6 +119,23 @@ local function GetEventTiming()
         return false, tSecs, "timer"
     end
 
+    -- ถ้า ProximityPrompt ของทุกประตูถูกปิด (Enabled=false) = ประตูปิดแน่นอน
+    local anyPrompt, anyEnabled = false, false
+    pcall(function()
+        local folder = workspace:FindFirstChild("PinataTeleporters")
+        if folder then
+            for _, d in ipairs(folder:GetDescendants()) do
+                if d:IsA("ProximityPrompt") then
+                    anyPrompt = true
+                    if d.Enabled then anyEnabled = true end
+                end
+            end
+        end
+    end)
+    if anyPrompt and not anyEnabled then
+        return false, untilNext, "prompt"
+    end
+
     local openWindow = math.max(1, tonumber(_G.PinataOpenMinutes) or 15) * 60
     return intoHour < openWindow, untilNext, "clock"
 end
@@ -130,7 +147,7 @@ end
 
 function Pinata.GetTimingText()
     local open, untilNext, src = GetEventTiming()
-    local srcTxt = src == "timer" and "ป้ายเกม" or "นาฬิกา"
+    local srcTxt = (src == "timer" and "ป้ายเกม") or (src == "prompt" and "ปุ่ม E ปิด") or "นาฬิกา"
     if open then
         return "🟢 ประตูเปิดอยู่! (" .. srcTxt .. ")"
     end
@@ -260,7 +277,18 @@ local function TriggerPrompt(prompt)
     return ok
 end
 
--- ตรวจว่าอยู่ในคิว Piñata Rush (หน้าต่าง "Piñata Rush" + ปุ่ม Leave)
+-- GuiObject ต้องมองเห็นจริง (ตัวเอง + ทุก parent จนถึง ScreenGui ต้อง Visible)
+local function IsReallyVisible(obj)
+    local cur = obj
+    while cur and not cur:IsA("LayerCollector") do
+        if cur:IsA("GuiObject") and not cur.Visible then return false end
+        cur = cur.Parent
+    end
+    if cur and cur:IsA("LayerCollector") and not cur.Enabled then return false end
+    return cur ~= nil and obj.AbsoluteSize.X > 0 and obj.AbsoluteSize.Y > 0
+end
+
+-- ตรวจว่าอยู่ในคิว Piñata Rush (หน้าต่าง "Piñata Rush" + ปุ่ม Leave ที่ "มองเห็นจริง")
 local function IsInPinataQueue()
     local found = false
     pcall(function()
@@ -268,10 +296,14 @@ local function IsInPinataQueue()
             if gui:IsA("ScreenGui") and gui.Enabled then
                 local hasTitle, hasLeave = false, false
                 for _, v in ipairs(gui:GetDescendants()) do
-                    if (v:IsA("TextLabel") or v:IsA("TextButton")) and v.Visible and v.Text then
+                    if (v:IsA("TextLabel") or v:IsA("TextButton")) and v.Text and v.Text ~= "" then
                         local t = v.Text:lower()
-                        if t:find("ata rush") then hasTitle = true end
-                        if t == "leave" or t:find("^%s*leave%s*$") then hasLeave = true end
+                        local isTitle = t:find("ata rush") ~= nil
+                        local isLeave = t:match("^%s*leave%s*$") ~= nil
+                        if (isTitle or isLeave) and IsReallyVisible(v) then
+                            if isTitle then hasTitle = true end
+                            if isLeave then hasLeave = true end
+                        end
                     end
                 end
                 if hasTitle and hasLeave then found = true; return end
@@ -423,14 +455,32 @@ function Pinata.Inspect()
         local part = GetPortalPart(portal)
         local prompt = FindPromptNear(portal, part)
         local cur, max = GetPortalPlayerCount(portal)
-        table.insert(lines, string.format("  [%d] %s | Part=%s | Prompt=%s (hold %.1fs) | %s",
-            i, portal.Name, part and part:GetFullName() or "nil",
-            prompt and prompt:GetFullName() or "nil",
+        local bbOn = 0
+        for _, d in ipairs(portal:GetDescendants()) do
+            if d:IsA("BillboardGui") and d.Enabled then bbOn = bbOn + 1 end
+        end
+        table.insert(lines, string.format("  [%d] prompt=%s enabled=%s hold=%.2f | part transp=%.2f collide=%s | billboardOn=%d | %s",
+            i, prompt and "yes" or "nil", prompt and tostring(prompt.Enabled) or "-",
             prompt and prompt.HoldDuration or 0,
-            cur and (cur .. "/" .. tostring(max)) or "?"))
+            part and part.Transparency or -1, part and tostring(part.CanCollide) or "-",
+            bbOn, cur and (cur .. "/" .. tostring(max)) or "?"))
     end
     local tOpen, tSecs, raw = ReadPortalTimer()
     table.insert(lines, "PortalsTimer: " .. tostring(raw) .. " → open=" .. tostring(tOpen) .. " secs=" .. tostring(tSecs))
+    pcall(function()
+        local timer = workspace:FindFirstChild("PortalsTimer")
+        if timer then
+            for _, d in ipairs(timer:GetDescendants()) do
+                if d:IsA("TextLabel") or d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+                    table.insert(lines, "    timer> " .. d.ClassName .. " " .. d.Name .. (d:IsA("TextLabel") and (" = '" .. d.Text .. "'") or (" enabled=" .. tostring(d.Enabled))))
+                end
+            end
+        else
+            table.insert(lines, "    timer> ไม่เจอ workspace.PortalsTimer")
+        end
+    end)
+    local open, untilNext, src = GetEventTiming()
+    table.insert(lines, "Timing: open=" .. tostring(open) .. " next=" .. FormatSecs(untilNext) .. " src=" .. src)
     table.insert(lines, "InQueue: " .. tostring(IsInPinataQueue()))
     print("🔍 [Piñata Inspect]\n" .. table.concat(lines, "\n"))
     SetStatus("🔍 " .. #portals .. " ประตู | ป้าย: " .. tostring(raw or "อ่านไม่ได้") .. " (ดู F9)", Color3.fromRGB(0, 255, 255))
