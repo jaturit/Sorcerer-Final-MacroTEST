@@ -345,6 +345,9 @@ local function LoadMainUI()
     LoadMapMacros()
     LoadStoryTowers()
 
+    -- 🪅 Piñata Rush: ถ้ารันใหม่ในด่าน Piñata → ตั้ง macro ให้ AutoPlay ท้าย LoadMainUI รันต่อ
+    if _G.PinataOnMainUILoaded then pcall(_G.PinataOnMainUILoaded) end
+
     -- -- 🃏 Auto Event: รันสคริปใหม่ในด่าน → เลือกการ์ด + auto play macro
     task.spawn(function()
         print("🃏 เริ่มรอหน้าต่างการ์ด...")
@@ -4062,6 +4065,255 @@ local function LoadMainUI()
 
     end -- end BuildEventPage
     BuildEventPage()
+
+    -- ═══════════════════════════════════════════════════════
+    -- 🪅 EVENT PAGE 2: PIÑATA RUSH (แท็บย่อยแยกจาก Culling Games)
+    -- ═══════════════════════════════════════════════════════
+    do
+        -- เก็บของเดิมทั้งหมดในหน้า Event (Culling Games) ไว้สลับซ่อน/แสดง
+        local cullingItems = {}
+        for _, ch in ipairs(Page8:GetChildren()) do
+            if ch:IsA("GuiObject") then table.insert(cullingItems, ch) end
+        end
+
+        -- แถบแท็บย่อย
+        local tabBar = Instance.new("Frame", Page8)
+        tabBar.Name = "EventSubTabs"
+        tabBar.LayoutOrder = -1000
+        tabBar.Size = UDim2.new(1, -20, 0, 34)
+        tabBar.BackgroundTransparency = 1
+        tabBar.ZIndex = 4
+        local tabLayout = Instance.new("UIListLayout", tabBar)
+        tabLayout.FillDirection = Enum.FillDirection.Horizontal
+        tabLayout.Padding = UDim.new(0, 8)
+
+        local function makeTabBtn(text)
+            local b = Instance.new("TextButton", tabBar)
+            b.Size = UDim2.new(0.5, -4, 1, 0)
+            b.BackgroundColor3 = Colors.DarkGray
+            b.TextColor3 = Colors.LightGray
+            b.Font = Enum.Font.GothamBold
+            b.TextSize = 13
+            b.Text = text
+            b.ZIndex = 5
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+            return b
+        end
+        local tabCulling = makeTabBtn("🎪 Culling Games")
+        local tabPinata = makeTabBtn("🪅 Piñata Rush")
+
+        -- หน้า Piñata ทั้งหมดอยู่ใน root เดียว
+        local PinataRoot = Instance.new("Frame", Page8)
+        PinataRoot.Name = "PinataRoot"
+        PinataRoot.LayoutOrder = 1000
+        PinataRoot.Size = UDim2.new(1, 0, 0, 0)
+        PinataRoot.AutomaticSize = Enum.AutomaticSize.Y
+        PinataRoot.BackgroundTransparency = 1
+        PinataRoot.Visible = false
+        PinataRoot.ZIndex = 4
+        local prLayout = Instance.new("UIListLayout", PinataRoot)
+        prLayout.Padding = UDim.new(0, 10)
+        prLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+        prLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+        local savedVisible = {}
+        local function showSubTab(which)
+            local isPinata = which == "pinata"
+            if isPinata then
+                for _, item in ipairs(cullingItems) do
+                    if item.Parent then
+                        savedVisible[item] = item.Visible
+                        item.Visible = false
+                    end
+                end
+            else
+                for _, item in ipairs(cullingItems) do
+                    if item.Parent and savedVisible[item] ~= nil then item.Visible = savedVisible[item] end
+                end
+            end
+            PinataRoot.Visible = isPinata
+            tabPinata.BackgroundColor3 = isPinata and Colors.NeonRed or Colors.DarkGray
+            tabPinata.TextColor3 = isPinata and Colors.White or Colors.LightGray
+            tabCulling.BackgroundColor3 = isPinata and Colors.DarkGray or Colors.NeonRed
+            tabCulling.TextColor3 = isPinata and Colors.LightGray or Colors.White
+        end
+        tabCulling.MouseButton1Click:Connect(function() showSubTab("culling") end)
+        tabPinata.MouseButton1Click:Connect(function() showSubTab("pinata") end)
+        showSubTab("culling")
+
+        -- Header
+        local hp = Instance.new("TextLabel", PinataRoot)
+        hp.Text = "🪅 PIÑATA RUSH EVENT"
+        hp.Size = UDim2.new(1, -20, 0, 30)
+        hp.BackgroundTransparency = 1
+        hp.TextColor3 = Colors.NeonRed
+        hp.Font = Enum.Font.GothamBold
+        hp.TextSize = 15
+        hp.TextXAlignment = Enum.TextXAlignment.Left
+        hp.ZIndex = 4
+
+        -- Status box
+        local PStatusBox = createContainer(PinataRoot, 70)
+        local pTiming = Instance.new("TextLabel", PStatusBox)
+        pTiming.Size = UDim2.new(1, -20, 0, 22)
+        pTiming.BackgroundTransparency = 1
+        pTiming.TextColor3 = Colors.Yellow
+        pTiming.Font = Enum.Font.GothamBold
+        pTiming.TextSize = 13
+        pTiming.TextXAlignment = Enum.TextXAlignment.Left
+        pTiming.ZIndex = 5
+        pTiming.Text = "⏰ --:--"
+        local pStatus = Instance.new("TextLabel", PStatusBox)
+        pStatus.Size = UDim2.new(1, -20, 0, 22)
+        pStatus.BackgroundTransparency = 1
+        pStatus.TextColor3 = Colors.LightGray
+        pStatus.Font = Enum.Font.GothamMedium
+        pStatus.TextSize = 12
+        pStatus.TextXAlignment = Enum.TextXAlignment.Left
+        pStatus.TextWrapped = true
+        pStatus.ZIndex = 5
+        pStatus.Text = "สถานะ: -"
+        task.spawn(function()
+            while PStatusBox.Parent do
+                pcall(function()
+                    if _G.Pinata then pTiming.Text = _G.Pinata.GetTimingText() end
+                    pStatus.Text = "สถานะ: " .. tostring(_G.PinataStatus or "-")
+                    pStatus.TextColor3 = _G.PinataStatusColor or Colors.LightGray
+                end)
+                task.wait(1)
+            end
+        end)
+
+        -- Controls
+        local PCtrlBox = createContainer(PinataRoot, 360)
+
+        _G.SetPinataToggle = createToggle(PCtrlBox, "🪅 Auto Piñata Rush", _G.AutoPinata, function(v)
+            _G.AutoPinata = v
+            SaveConfig()
+        end)
+
+        -- 📂 Macro dropdown (ไฟล์ macro หลักใน Sorcerer_Final_Macro/)
+        local ddFrame = Instance.new("Frame", PCtrlBox)
+        ddFrame.Size = UDim2.new(1, -20, 0, 0)
+        ddFrame.AutomaticSize = Enum.AutomaticSize.Y
+        ddFrame.BackgroundTransparency = 1
+        ddFrame.ZIndex = 5
+        local ddLayout = Instance.new("UIListLayout", ddFrame)
+        ddLayout.Padding = UDim.new(0, 4)
+        ddLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+        local ddBtn = Instance.new("TextButton", ddFrame)
+        ddBtn.LayoutOrder = 0
+        ddBtn.Size = UDim2.new(1, 0, 0, 32)
+        ddBtn.BackgroundColor3 = Colors.DarkGray
+        ddBtn.TextColor3 = Colors.White
+        ddBtn.Font = Enum.Font.GothamMedium
+        ddBtn.TextSize = 12
+        ddBtn.TextXAlignment = Enum.TextXAlignment.Left
+        ddBtn.ZIndex = 6
+        Instance.new("UICorner", ddBtn).CornerRadius = UDim.new(0, 6)
+        local ddPad = Instance.new("UIPadding", ddBtn)
+        ddPad.PaddingLeft = UDim.new(0, 10)
+        local function updateDDText(open)
+            local f = _G.PinataMacroFile
+            ddBtn.Text = "📂 Macro: " .. ((f and f ~= "" and f ~= "None") and f or "-- เลือกไฟล์ --") .. (open and "  ▲" or "  ▼")
+        end
+        updateDDText(false)
+
+        local ddList = Instance.new("Frame", ddFrame)
+        ddList.LayoutOrder = 1
+        ddList.Size = UDim2.new(1, 0, 0, 0)
+        ddList.AutomaticSize = Enum.AutomaticSize.Y
+        ddList.BackgroundTransparency = 1
+        ddList.Visible = false
+        ddList.ZIndex = 6
+        local ddListLayout = Instance.new("UIListLayout", ddList)
+        ddListLayout.Padding = UDim.new(0, 3)
+        ddListLayout.SortOrder = Enum.SortOrder.Name
+
+        local function listMacroFiles()
+            local names = {}
+            pcall(function()
+                for _, file in ipairs(listfiles(FOLDER)) do
+                    local lower = file:lower()
+                    if file:sub(-5) == ".json"
+                        and not lower:find("auth") and not lower:find("settings")
+                        and not lower:find("config") and not lower:find("_backup")
+                        and not lower:find("map_macros") then
+                        local n = (file:match("[^/\\]+$") or file):gsub("%.json$", "")
+                        if n:sub(1, 1) ~= "_" and n:sub(1, 1) ~= "." then table.insert(names, n) end
+                    end
+                end
+            end)
+            table.sort(names)
+            return names
+        end
+
+        local function rebuildDDList()
+            for _, c in ipairs(ddList:GetChildren()) do
+                if c:IsA("TextButton") then c:Destroy() end
+            end
+            local entries = listMacroFiles()
+            table.insert(entries, 1, "None")
+            for i, n in ipairs(entries) do
+                local b = Instance.new("TextButton", ddList)
+                b.Name = string.format("%04d", i)
+                b.Size = UDim2.new(1, 0, 0, 26)
+                b.BackgroundColor3 = (n == _G.PinataMacroFile) and Colors.NeonRed or Color3.fromRGB(25, 25, 35)
+                b.TextColor3 = Colors.White
+                b.Font = Enum.Font.Gotham
+                b.TextSize = 11
+                b.Text = (n == "None") and "  -- ไม่เล่น macro --" or ("  " .. n)
+                b.TextXAlignment = Enum.TextXAlignment.Left
+                b.ZIndex = 7
+                Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+                b.MouseButton1Click:Connect(function()
+                    _G.PinataMacroFile = n
+                    ddList.Visible = false
+                    updateDDText(false)
+                    SaveConfig()
+                end)
+            end
+        end
+
+        ddBtn.MouseButton1Click:Connect(function()
+            local open = not ddList.Visible
+            if open then rebuildDDList() end
+            ddList.Visible = open
+            updateDDText(open)
+        end)
+
+        createInput(PCtrlBox, "กลับ Lobby ก่อน (นาที)", "เช่น 2", tostring(_G.PinataLeadMinutes or 2), function(val)
+            local n = tonumber(val)
+            if n then _G.PinataLeadMinutes = math.clamp(n, 0, 30); SaveConfig() end
+        end)
+
+        createInput(PCtrlBox, "ประตูเปิดนาน (นาที)", "เช่น 15", tostring(_G.PinataOpenMinutes or 15), function(val)
+            local n = tonumber(val)
+            if n then _G.PinataOpenMinutes = math.clamp(n, 1, 59); SaveConfig() end
+        end)
+
+        local pNote = Instance.new("TextLabel", PCtrlBox)
+        pNote.Size = UDim2.new(1, -20, 0, 32)
+        pNote.BackgroundTransparency = 1
+        pNote.TextColor3 = Colors.LightGray
+        pNote.Font = Enum.Font.Gotham
+        pNote.TextSize = 10
+        pNote.TextWrapped = true
+        pNote.TextXAlignment = Enum.TextXAlignment.Left
+        pNote.ZIndex = 5
+        pNote.Text = "ระหว่างรอ/เล่น Piñata ระบบ Auto Join อื่นจะถูกพักไว้ แล้วเปิดคืนให้อัตโนมัติหลังจบ Event"
+
+        createButton(PCtrlBox, "🚀 เข้าประตูตอนนี้", "ทดสอบวาร์ป + กด E เข้าคิว (ต้องอยู่ Lobby)", function()
+            if _G.Pinata then _G.Pinata.JoinNow() end
+        end)
+        createButton(PCtrlBox, "🔍 ตรวจประตู / ป้ายเวลา", "พิมพ์ข้อมูลประตูทั้ง 6 + ProximityPrompt ลง Console (F9)", function()
+            if _G.Pinata then _G.Pinata.Inspect() end
+        end)
+        createButton(PCtrlBox, "♻️ รีเซ็ตสถานะ Piñata", "ใช้เมื่อสถานะค้าง: คืนค่าระบบที่พักไว้ + ล้างไฟล์สถานะ", function()
+            if _G.Pinata then _G.Pinata.ResetState() end
+        end)
+    end
 
     -- PAGE 3: DISCORD
     -- 🗺️ MAP BINDING SECTION

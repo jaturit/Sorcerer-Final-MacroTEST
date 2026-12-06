@@ -23,6 +23,7 @@ local modules = {
     "Automation.lua",   -- 6. AutoSkip, Game End, Auto Replay, Auto Lobby, Auto Join Casino/Raid/Gojo/Gauntlet
     "StoryMode.lua",    -- 7. Auto Story + AI Tower Placement + Anti-AFK
     "MacroCore.lua",    -- 8. RunMacroLogic v3.2 NO SKIP
+    "PinataEvent.lua",  -- 8.5 Piñata Rush Event (แยกจาก Culling Games)
     "UI_Full.lua",      -- 9. Complete UI (LoadMainUI: all tabs)
     "LoginUI.lua",      -- 10. Login Screen + Auth Check + Start (เรียก CheckAuth() เริ่มทำงาน)
 }

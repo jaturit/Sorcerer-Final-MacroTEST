@@ -908,7 +908,11 @@ local function SaveConfig()
             UIBackgroundImage = _G.UIBackgroundImage,
             UIBackgroundTransparency = _G.UIBackgroundTransparency,
             AutoQTE = _G.AutoQTE,
-            AutoDomain = _G.AutoDomain
+            AutoDomain = _G.AutoDomain,
+            AutoPinata = _G.AutoPinata,
+            PinataMacroFile = _G.PinataMacroFile,
+            PinataLeadMinutes = _G.PinataLeadMinutes,
+            PinataOpenMinutes = _G.PinataOpenMinutes
         }
         writefile(CONFIG_FILE, HttpService:JSONEncode(cfg))
     end)
@@ -961,6 +965,10 @@ local function LoadConfig()
             _G.UIBackgroundTransparency = ClampNumber(data.UIBackgroundTransparency or 0.52, 0.35, 1)
             _G.AutoQTE = data.AutoQTE or false
             _G.AutoDomain = data.AutoDomain or false
+            _G.AutoPinata = data.AutoPinata or false
+            _G.PinataMacroFile = data.PinataMacroFile or "None"
+            _G.PinataLeadMinutes = tonumber(data.PinataLeadMinutes) or 2
+            _G.PinataOpenMinutes = tonumber(data.PinataOpenMinutes) or 15
             if data.GoodFarmQueue then
                 _G.GoodFarmQueue = data.GoodFarmQueue
                 -- เช็ค mode ที่ขาดแล้วเติมให้อัตโนมัติ (กรณี config เก่าไม่มี mode ใหม่)
