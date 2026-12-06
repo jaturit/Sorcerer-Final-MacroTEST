@@ -31,6 +31,7 @@ if _G.AutoPinata == nil then _G.AutoPinata = false end
 _G.PinataMacroFile = _G.PinataMacroFile or "None"
 _G.PinataLeadMinutes = _G.PinataLeadMinutes or 2
 _G.PinataOpenMinutes = _G.PinataOpenMinutes or 15
+if _G.AutoPinataEquip == nil then _G.AutoPinataEquip = false end
 
 _G.PinataStatus = "ปิดอยู่"
 _G.PinataStatusColor = Color3.fromRGB(180, 180, 180)
@@ -157,6 +158,108 @@ function Pinata.GetTimingText()
 end
 
 -- ═══════════════════════════════════════════════════════
+-- 🔧 AUTO EQUIP (ใส่ทีมจาก macro Piñata → จบ Event ใส่ทีมเดิมคืน)
+-- ═══════════════════════════════════════════════════════
+
+local function ReadCurrentDeck()
+    local deck = {}
+    pcall(function()
+        local invGui = Player.PlayerGui:FindFirstChild("Inventory")
+        local towersFrame = invGui and invGui:FindFirstChild("Towers")
+        if towersFrame then
+            for _, slot in ipairs(towersFrame:GetChildren()) do
+                if #slot.Name > 20 and slot.Name:find("-") then
+                    table.insert(deck, slot.Name)
+                end
+            end
+        end
+    end)
+    return deck
+end
+
+local function ReadMacroUUIDs(macroName)
+    local list, seen = {}, {}
+    pcall(function()
+        local path = FOLDER .. "/" .. macroName .. ".json"
+        if not isfile(path) then return end
+        local data = HttpService:JSONDecode(readfile(path))
+        local actions = (type(data) == "table" and data.Actions) or data
+        if type(actions) ~= "table" then return end
+        for _, act in ipairs(actions) do
+            if type(act) == "table" and act.Type == "Spawn" then
+                local uuid = act.TowerName or act.TowerID or (act.Args and act.Args[1])
+                if type(uuid) == "string" and not seen[uuid] then
+                    seen[uuid] = true
+                    table.insert(list, uuid)
+                end
+            end
+        end
+    end)
+    return list
+end
+
+-- ถอด deck ปัจจุบันทั้งหมด แล้วใส่ตาม list (ระบบเดียวกับ Event / Good Farm)
+local function EquipList(uuids, label)
+    local towers = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("Towers")
+    local equipRemote = towers and towers:FindFirstChild("EquipTower")
+    local unequipRemote = towers and towers:FindFirstChild("UnequipTower")
+    if not equipRemote or not unequipRemote then
+        warn("⚠️ [Piñata] ไม่เจอ Remotes.Towers.EquipTower/UnequipTower")
+        return false
+    end
+    local current = ReadCurrentDeck()
+    for _, uuid in ipairs(current) do
+        pcall(function() unequipRemote:FireServer(uuid) end)
+        task.wait(0.6)
+    end
+    if #current > 0 then task.wait(1.5) end
+    for _, uuid in ipairs(uuids) do
+        pcall(function() equipRemote:FireServer(uuid) end)
+        task.wait(0.6)
+    end
+    print("🔧 [Piñata] " .. label .. " เสร็จ (" .. #uuids .. " ตัว)")
+    return true
+end
+
+-- ใส่ทีม Piñata (ทำครั้งเดียวต่อรอบ + จำทีมเดิมไว้)
+local function EquipForPinata()
+    if not _G.AutoPinataEquip then return end
+    if not IsInLobby() then return end
+    local hk = HourKey(os.time() + 10 * 60) -- รอบ Event ที่กำลังจะมา/กำลังเปิดอยู่
+    if State.EquippedHourKey == hk then return end
+    local macro = _G.PinataMacroFile
+    if not macro or macro == "" or macro == "None" then return end
+    local uuids = ReadMacroUUIDs(macro)
+    if #uuids == 0 then
+        print("⚠️ [Piñata] macro " .. macro .. " ไม่มีตัวที่ต้อง Equip")
+        State.EquippedHourKey = hk
+        SaveState(State)
+        return
+    end
+    if not State.PrevDeck then
+        State.PrevDeck = ReadCurrentDeck() -- จำทีมเดิมไว้ใส่คืนหลังจบ Event
+    end
+    SaveState(State)
+    SetStatus("🔧 Equip ทีม Piñata (" .. #uuids .. " ตัว)...", Color3.fromRGB(0, 255, 255))
+    if EquipList(uuids, "Equip ทีม Piñata") then
+        State.EquippedHourKey = hk
+        SaveState(State)
+    end
+end
+
+-- ใส่ทีมเดิมคืน (เรียกตอนคืนค่าระบบอื่น ใน Lobby)
+local function RestorePrevDeck()
+    local prev = State.PrevDeck
+    if not prev then return end
+    if not IsInLobby() then return end
+    State.PrevDeck = nil
+    SaveState(State)
+    if #prev == 0 then return end
+    SetStatus("🔧 ใส่ทีมเดิมคืน (" .. #prev .. " ตัว)...", Color3.fromRGB(0, 255, 255))
+    EquipList(prev, "ใส่ทีมเดิมคืน")
+end
+
+-- ═══════════════════════════════════════════════════════
 -- ⏸️ SUSPEND / RESTORE ระบบอื่น
 -- ═══════════════════════════════════════════════════════
 
@@ -186,6 +289,7 @@ end
 local function RestoreOthers()
     local sus = State.Suspended
     if not sus then return end
+    RestorePrevDeck() -- ใส่ทีมเดิมคืนก่อน แล้วค่อยเปิด Auto Join เดิม
     for f in pairs(sus.Flags or {}) do _G[f] = true end
     if sus.PrevSelectedFile then _G.SelectedFile = sus.PrevSelectedFile end
     _G._IsEventAutoPlay = false
@@ -434,6 +538,7 @@ function Pinata.JoinNow()
     task.spawn(function()
         Pinata._ManualJoin = true
         SuspendOthers("manual join")
+        EquipForPinata()
         local ok = TryJoinPortal()
         Pinata._ManualJoin = false
         if ok then
@@ -596,6 +701,7 @@ task.spawn(function()
 
             if open and not joinedThisHour then
                 SuspendOthers("ประตูเปิด")
+                EquipForPinata()
                 SetStatus("🚪 ประตูเปิดแล้ว → กำลังเข้า...", Color3.fromRGB(255, 235, 59))
                 if TryJoinPortal() then
                     State.Pending = true
@@ -626,6 +732,7 @@ task.spawn(function()
 
             if not open and untilNext <= lead then
                 SuspendOthers("รอประตูเปิด")
+                EquipForPinata()
                 SetStatus("⏳ รอประตูเปิดใน " .. FormatSecs(untilNext) .. " (อยู่ Lobby)", Color3.fromRGB(255, 235, 59))
                 return
             end

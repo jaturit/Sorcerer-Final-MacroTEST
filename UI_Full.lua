@@ -4182,10 +4182,17 @@ local function LoadMainUI()
         end)
 
         -- Controls
-        local PCtrlBox = createContainer(PinataRoot, 360)
+        local PCtrlBox = createContainer(PinataRoot, 0)
+        PCtrlBox.AutomaticSize = Enum.AutomaticSize.Y -- ขยายตามของข้างใน (ดรอปดาวน์ไม่ล้นกรอบ)
+        pcall(function() PCtrlBox:FindFirstChildOfClass("UIPadding").PaddingBottom = UDim.new(0, 10) end)
 
         _G.SetPinataToggle = createToggle(PCtrlBox, "🪅 Auto Piñata Rush", _G.AutoPinata, function(v)
             _G.AutoPinata = v
+            SaveConfig()
+        end)
+
+        _G.SetPinataEquipToggle = createToggle(PCtrlBox, "🔧 Auto Equip Piñata", _G.AutoPinataEquip, function(v)
+            _G.AutoPinataEquip = v
             SaveConfig()
         end)
 
@@ -4299,7 +4306,8 @@ local function LoadMainUI()
         pNote.TextWrapped = true
         pNote.TextXAlignment = Enum.TextXAlignment.Left
         pNote.ZIndex = 5
-        pNote.Text = "ระหว่างรอ/เล่น Piñata ระบบ Auto Join อื่นจะถูกพักไว้ แล้วเปิดคืนให้อัตโนมัติหลังจบ Event"
+        pNote.Text = "ระหว่างรอ/เล่น Piñata ระบบ Auto Join อื่นจะถูกพักไว้ แล้วเปิดคืนให้อัตโนมัติหลังจบ Event | Auto Equip: ใส่ทีมตาม macro ที่เลือก แล้วใส่ทีมเดิมคืนให้หลังจบ"
+        pNote.Size = UDim2.new(1, -20, 0, 44)
 
         createButton(PCtrlBox, "🚀 เข้าประตูตอนนี้", "ทดสอบวาร์ป + กด E เข้าคิว (ต้องอยู่ Lobby)", function()
             if _G.Pinata then _G.Pinata.JoinNow() end
